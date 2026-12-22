@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Classica image corruptor</title>
+<meta name="claude:search" content="An image corruptor and glitch art maker with a Material 3 look. Choose a photo, tap one of eight big look tiles, and save a PNG. An Advanced switch opens sliders for each kind of damage. It sends the picture through a simulated Robot 36 or Robot 72 slow-scan TV (SSTV) signal and leaves out screen effects such as scanlines and curved glass.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:wght@400..700&display=swap">
+<style>
+/* Material 3 colour roles, all built from one hue that is taken from the photo */
+:root{color-scheme:light dark;--h:40;
+--primary:light-dark(oklch(.47 .11 var(--h)),oklch(.83 .09 var(--h)));
+--on-primary:light-dark(#fff,oklch(.28 .08 var(--h)));
+--primary-container:light-dark(oklch(.9 .06 var(--h)),oklch(.4 .09 var(--h)));
+--on-primary-container:light-dark(oklch(.3 .09 var(--h)),oklch(.92 .05 var(--h)));
+--secondary-container:light-dark(oklch(.9 .035 var(--h)),oklch(.38 .035 var(--h)));
+--on-secondary-container:light-dark(oklch(.3 .04 var(--h)),oklch(.92 .03 var(--h)));
+--surface:light-dark(oklch(.98 .008 var(--h)),oklch(.18 .01 var(--h)));
+--container:light-dark(oklch(.945 .014 var(--h)),oklch(.235 .013 var(--h)));
+--on-surface:light-dark(oklch(.22 .012 var(--h)),oklch(.92 .01 var(--h)));
+--on-variant:light-dark(oklch(.42 .025 var(--h)),oklch(.82 .02 var(--h)));
+--outline:light-dark(oklch(.57 .025 var(--h)),oklch(.66 .02 var(--h)))}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--surface);color:var(--on-surface);font:16px/1.5 "Roboto Flex",Roboto,system-ui,sans-serif;overflow-x:clip}
+main{height:100%;max-width:1500px;margin:auto;padding:12px;display:grid;gap:12px;grid-template:minmax(0,34%) minmax(0,1fr) auto/minmax(0,1fr)}
+h1{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
+:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+#stage{background:var(--container);border-radius:28px;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;padding:10px}
+#stage.drop{outline:3px dashed var(--primary);outline-offset:-10px}
+#view{max-width:100%;max-height:100%;border-radius:18px;display:block}
+.panel{overflow-y:auto;display:grid;gap:12px;align-content:start;border-radius:28px}
+.bar{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.big{height:128px;border-radius:36px;padding:8px;display:grid;place-items:center;align-content:center;font-size:20px;line-height:26px;font-weight:600;transition:border-radius .2s}
+.big:active{border-radius:20px}
+.big svg{width:72px;height:72px;fill:currentColor}
+#pick{background:var(--primary-container);color:var(--on-primary-container)}
+#save{background:var(--primary);color:var(--on-primary)}
+#save:disabled{opacity:.4;cursor:default}
+.big:hover:enabled,.look:hover,.seg button:hover{filter:brightness(1.06)}
+#looks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.look{padding:6px 6px 8px;border-radius:26px;background:var(--container);font-size:18px;line-height:24px;font-weight:600;transition:border-radius .2s}
+.look canvas{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:20px;display:block;margin-bottom:6px;background:var(--secondary-container)}
+.look[aria-pressed=true]{background:var(--primary);color:var(--on-primary);border-radius:36px}
+.look[aria-pressed=true] canvas{border-radius:30px}
+details{background:var(--container);border-radius:26px}
+summary{min-height:64px;padding:0 20px;display:flex;align-items:center;justify-content:space-between;font-size:18px;font-weight:600;cursor:pointer;border-radius:26px;list-style:none}
+summary::-webkit-details-marker{display:none}
+.switch{width:52px;height:32px;border:2px solid var(--outline);border-radius:16px;padding:6px;transition:padding .2s}
+.switch::before{content:"";display:block;width:16px;height:16px;border-radius:50%;background:var(--outline)}
+[open] .switch{background:var(--primary);border-color:var(--primary);padding:2px 2px 2px 22px}
+[open] .switch::before{width:24px;height:24px;background:var(--on-primary)}
+.tune{padding:4px 20px 20px;display:grid;gap:8px}
+.tune label{display:grid;grid-template-columns:100px 1fr;align-items:center;gap:12px}
+input[type=range]{--v:50%;width:100%;appearance:none;-webkit-appearance:none;height:44px;margin:0;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:16px;border-radius:8px;background:linear-gradient(90deg,var(--primary) var(--v),var(--secondary-container) var(--v))}
+input[type=range]::-moz-range-track{height:16px;border-radius:8px;background:linear-gradient(90deg,var(--primary) var(--v),var(--secondary-container) var(--v))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:36px;margin-top:-10px;background:var(--primary);border:solid var(--container);border-width:0 6px;border-radius:0}
+input[type=range]::-moz-range-thumb{width:4px;height:36px;background:var(--primary);border:solid var(--container);border-width:0 6px;border-radius:0}
+.seg{display:flex;border:1px solid var(--outline);border-radius:22px;overflow:hidden}
+.seg button{flex:1;height:44px;padding:0 14px;white-space:nowrap}
+.seg button+button{border-left:1px solid var(--outline)}
+.seg [aria-pressed=true]{background:var(--secondary-container);color:var(--on-secondary-container)}
+#msg{grid-column:1/-1;margin:0;font-size:14px;line-height:20px;color:var(--on-variant);min-height:20px;text-align:center}
+@media(min-width:760px){
+main{grid-template:minmax(0,1fr) auto/minmax(0,1fr) clamp(320px,36vw,480px);gap:16px 20px;padding:20px}
+#stage{grid-row:1/3}.big{height:148px}.big svg{width:88px;height:88px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Classica</h1>
+<div id="stage"><canvas id="view" role="img" aria-label="Corrupted picture"></canvas></div>
+<div class="panel">
+<div id="looks" role="group" aria-label="Look"></div>
+<details id="adv"><summary>Advanced<span class="switch"></span></summary>
+<div class="tune">
+<div class="seg" role="group" aria-label="Signal"><button id="m36">Robot 36</button><button id="m72">Robot 72</button></div>
+<div id="levels"></div>
+</div></details>
+</div>
+<div class="bar">
+<button class="big" id="pick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm0 2v14h14V5H5Zm1 12 3.5-4.5 2.5 3 3.5-4.5L20 17H6Z"/></svg>Choose photo</button>
+<button class="big" id="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 16-5-5 1.4-1.4 2.6 2.6V4h2v8.200l2.600-2.600L17 11l-5 5Zm-6 4a2 2 0 0 1-2-2v-3h2v3h12v-3h2v3a2 2 0 0 1-2 2H6Z"/></svg>Save picture</button>
+<p id="msg" role="status">Sample picture. Tap a look again for a new roll.</p>
+</div>
+<input type="file" id="file" accept="image/*" hidden>
+</main>
+
+<script id="engine">
+/* Picture in, picture out. No DOM in here.
+   1. "File" damage is done to the pixels.
+   2. The picture is sent the way Robot 36/72 sends it: FM tones, 1500 Hz black to
+      2300 Hz white, 1200 Hz sync, real line timings. The sound crosses a room, picks
+      up whatever else is in it, and a receiver finds the sync and decodes it.
+   Nothing draws scanlines, glow or curved glass. */
+const LOOKS = { // every level runs 0..1
+  air:    {name: 'On air', noise: .12, room: .45},
+  static: {name: 'Static', noise: .35, fade: .4, room: .1},
+  drift:  {name: 'Drift',  noise: .2, slant: .5, room: .1},
+  ghost:  {name: 'Ghost',  noise: .2, ghost: .5, room: .1},
+  bleed:  {name: 'Bleed',  noise: .2, bleed: .5, room: .1},
+  blocks: {name: 'Blocks', noise: .15, blocks: .4, room: .1},
+  shred:  {name: 'Shred',  noise: .15, shred: .6, room: .1},
+  wreck:  {name: 'Wreck',  noise: .25, fade: .3, slant: .2, ghost: .2, bleed: .25, blocks: .3, shred: .35, room: .2},
+};
+
+function rng(a) { // mulberry32: same seed, same damage
+  return () => {
+    a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// Smooth random curve in 0..1 with a knot every `step`
+function curve(r, n, step) {
+  const k = Array.from({length: Math.ceil(n / step) + 2}, r);
+  return x => {
+    x = Math.max(0, Math.min(n, x)) / step;
+    const i = Math.floor(x), f = x - i, s = f * f * (3 - 2 * f);
+    return k[i] + (k[i + 1] - k[i]) * s;
+  };
+}
+
+// What the microphone hears besides the transmission: talking, hum, knocks and hiss.
+// Built directly around the 1900 Hz centre, so only sound inside the picture band matters.
+let heard = {}; // the last one is kept: it depends on seed and size, not on any slider
+function roomSound(N, fs, seed) {
+  const key = [N, fs, seed].join();
+  if (heard.key === key) return heard.sound;
+  const r = rng(seed ^ 0x5bd1e995);
+  const re = new Float32Array(N), im = new Float32Array(N), sec = N / fs;
+  const tone = (at, dur, f0, f1, amp, decay) => {
+    const a = Math.max(0, at * fs | 0), n = Math.min(N - a, dur * fs | 0);
+    let p = r() * 6.2832;
+    for (let i = 0; i < n; i++) {
+      const u = i / n, env = decay ? Math.exp(-7 * u) : Math.sin(Math.PI * u) ** .6;
+      p += 6.283185 * (f0 + (f1 - f0) * u - 1900) / fs;
+      re[a + i] += amp * env * Math.cos(p); im[a + i] += amp * env * Math.sin(p);
+    }
+  };
+  for (let t = r() * sec * .08; t < sec;) { // talking: syllables, each a stack of voice harmonics
+    for (let n = 2 + r() * 7 | 0, base = 100 + r() * 110; n-- && t < sec;) {
+      const dur = .09 + r() * .2, f = base * (.9 + r() * .3), g = f * (.85 + r() * .3), formant = 1100 + r() * 1300, loud = .3 + r() * .7;
+      for (let h = Math.ceil(1000 / f); h * f < 2700; h++)
+        tone(t, dur, h * f, h * g, loud * .55 * Math.exp(-(((h * f - formant) / 330) ** 2)), false);
+      t += dur * (.9 + r() * .5);
+    }
+    t += .3 + r() * sec * .07;
+  }
+  for (let t = r() * 3; t < sec; t += 1 + r() * sec * .2) // knocks and clinks
+    for (let i = 0; i < 6; i++) { const f = 1000 + r() * 1700; tone(t, .03 + r() * .12, f, f, .7, true); }
+  for (const h of [22, 26, 30, 38]) tone(-1, sec + 2, h * 50, h * 50, .035, false); // mains hum overtones
+  heard = {key, sound: [re, im]};
+  return heard.sound;
+}
+
+// Damaged JPEG stream: blocks slip along the stream, colour offsets stick, some blocks turn to garbage
+function blockDamage(src, w, h, k, r) {
+  const out = src.slice(), B = 8, cols = Math.ceil(w / B), rows = Math.ceil(h / B), n = cols * rows;
+  let slip = 0, junk = 0, live = 0, dy = 0, db = 0, dr = 0;
+  const p = .004 + .03 * k;
+  for (let i = 0; i < n; i++) {
+    if (live-- <= 0) { slip = dy = db = dr = 0; }
+    if (r() < p) {
+      live = 4 + r() * cols * (.5 + 3 * k);
+      slip = Math.round((r() - .5) * cols * k * 1.6);
+      dy = (r() - .5) * 150 * k; db = (r() - .5) * 200 * k; dr = (r() - .5) * 200 * k;
+      junk = r() < .5 ? 1 + r() * 8 : 0;
+    }
+    if (live <= 0) continue;
+    const j = ((i + slip) % n + n) % n;
+    const X = i % cols * B, Y = (i / cols | 0) * B, U = j % cols * B, V = (j / cols | 0) * B;
+    const bad = junk-- > 0, fx = r() * 5 | 0, fy = r() * 5 | 0, amp = bad ? 60 + 90 * r() : 0;
+    for (let y = 0; y < B && Y + y < h; y++) for (let x = 0; x < B && X + x < w; x++) {
+      const o = ((Y + y) * w + X + x) * 4, s = (Math.min(h - 1, V + y) * w + Math.min(w - 1, U + x)) * 4;
+      const g = dy + amp * Math.cos((x + .5) * fx * Math.PI / 8) * Math.cos((y + .5) * fy * Math.PI / 8);
+      out[o] = src[s] + g + 1.4 * dr;
+      out[o + 1] = src[s + 1] + g - .34 * db - .71 * dr;
+      out[o + 2] = src[s + 2] + g + 1.77 * db;
+    }
+  }
+  return out;
+}
+
+// Rows pasted in the wrong place, colour planes split, rows stuck, bits flipped
+function shredDamage(src, w, h, k, r) {
+  const out = src.slice();
+  let y = 0;
+  while (y < h) {
+    const tall = 1 + Math.floor(r() ** 2 * h * .14), hit = r() < .2 + .6 * k, kind = r();
+    const dx = Math.round((r() - .5) * w * k * .9), split = r() < .5 ? Math.round((r() - .5) * w * .2 * k) : 0;
+    const stuck = hit && kind > .82, mask = hit && kind < .12 ? 1 << 5 + (r() * 3 | 0) : 0;
+    for (let e = Math.min(h, y + tall), top = y; hit && y < e; y++)
+      for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) {
+        const sx = ((x + dx + (c - 1) * split) % w + w) % w;
+        out[(y * w + x) * 4 + c] = src[((stuck ? top : y) * w + sx) * 4 + c] ^ mask;
+      }
+    if (!hit) y += tall;
+  }
+  return out;
+}
+
+function corrupt(src, w, h, {levels = LOOKS.air, seed = 1, mode = 36} = {}) {
+  const r = rng(seed), of = n => levels[n] || 0;
+  if (of('blocks')) src = blockDamage(src, w, h, of('blocks'), r);
+  if (of('shred')) src = shredDamage(src, w, h, of('shred'), r);
+
+  // Line layout in samples. Robot 36 shares one colour scan between line pairs; Robot 72 sends both every line.
+  const r36 = mode === 36, ms = w * 11.025 / 320, spp = (r36 ? 88 : 138) * ms / w; // samples per ms: an 11025 Hz recording at 320 wide
+  const Y = Math.round(w * spp), C = Y >> 1, SY = Math.round(9 * ms), S = SY + Math.round(3 * ms), G = Math.round(6 * ms);
+  const c1 = S + Y + G, c2 = c1 + C + G, len = r36 ? c1 + C : c2 + C, N = len * h;
+  const sig = new Float32Array(N).fill(.5);
+  const lum = o => (.299 * src[o] + .587 * src[o + 1] + .114 * src[o + 2]) / 255;
+  for (let y = 0; y < h; y++) {
+    const at = y * len;
+    sig.fill(-.375, at, at + SY); // sync tone, below black
+    for (let i = 0; i < Y; i++) sig[at + S + i] = lum((y * w + (i / spp | 0)) * 4);
+    const ya = r36 ? y & ~1 : y, yb = r36 ? Math.min(h - 1, ya + 1) : y;
+    for (let i = 0; i < C; i++) {
+      const x = Math.min(w - 1, i * 2 / spp | 0), a = (ya * w + x) * 4, b = (yb * w + x) * 4, l = lum(a) + lum(b);
+      const v = .5 + .713 * ((src[a] + src[b]) / 255 - l) / 2, u = .5 + .564 * ((src[a + 2] + src[b + 2]) / 255 - l) / 2;
+      if (r36) sig[at + c1 + i] = y & 1 ? u : v;
+      else { sig[at + c1 + i] = v; sig[at + c2 + i] = u; }
+    }
+  }
+
+  // Transmit: FM modulate, add noise, fading and a stray carrier, then demodulate
+  const DEV = 6.283185 * 800 / 11025, room = of('room'), noise = of('noise') * .7, grain = of('noise') * .5, fade = of('fade'), gk = of('ghost');
+  const level = curve(r, h, h / 9), quick = curve(r, h, 3);
+  const lag = Math.round(spp * w * (.03 + .06 * r())), ga = gk * .85, tone = .12 + r() * .25, ta = gk * .1;
+  const rx = new Float32Array(N), gauss = new Float32Array(8192);
+  for (let i = 0; i < 8192; i += 2) {
+    const m = Math.sqrt(-2 * Math.log(1 - r())), t = 6.2832 * r();
+    gauss[i] = m * Math.cos(t); gauss[i + 1] = m * Math.sin(t);
+  }
+  const [bgI, bgQ] = room ? roomSound(N, ms * 1000, seed) : [];
+  // Walls: two late copies of the sound itself
+  const d1 = Math.round((1 + 2 * r()) * ms), d2 = Math.round((4 + 5 * r()) * ms), e1 = room * .3, e2 = room * .16;
+  const HI = new Float32Array(1024), HQ = new Float32Array(1024);
+  let ph = 0, i1 = 0, q1 = 0, i2 = 0, q2 = 0, pi = 1, pq = 0, slow = 0;
+  for (let n = 0, y = 0; y < h; y++) {
+    const lost = Math.max(0, level(y) * 1.5 - .75 + (quick(y) - .5) * .5);
+    const sd = noise * (1 + fade * 9 * lost), amp = 1 - Math.min(.9, fade * lost);
+    for (let e = n + len; n < e; n++) {
+      const g = n - y * len >= S + lag ? sig[n - lag] : sig[n]; // no echo of the sync pulse
+      ph += ((sig[n] + ga * g) / (1 + ga) - .5) * DEV;
+      if (ph > 1e4) ph -= 1e4 - 1e4 % 6.283185307179586;
+      const j = r() * 8191 | 0;
+      const cI = HI[n & 1023] = Math.cos(ph), cQ = HQ[n & 1023] = Math.sin(ph), a = n - d1 & 1023, b = n - d2 & 1023;
+      const zI = amp * (cI + e1 * HI[a] - e2 * HQ[b]) + (room && room * 1.1 * bgI[n]);
+      const zQ = amp * (cQ + e1 * HQ[a] + e2 * HI[b]) + (room && room * 1.1 * bgQ[n]);
+      const I = zI + sd * gauss[j] + ta * Math.cos(tone * n);
+      const Q = zQ + sd * gauss[j + 1 & 8191] + ta * Math.sin(tone * n);
+      const fi = I + i1 + i2, fq = Q + q1 + q2; // receiver filter
+      i2 = i1; q2 = q1; i1 = I; q1 = Q;
+      // Slower noise fills the gaps FM noise leaves; without it the grain weaves like a screen
+      slow += (gauss[r() * 8191 | 0] * grain - slow) * .3;
+      rx[n] = Math.max(-.5, Math.min(1.5, .5 + slow + Math.atan2(fq * pi - fi * pq, fi * pi + fq * pq) / DEV));
+      pi = fi; pq = fq;
+    }
+  }
+
+  // Running sum makes every pixel read an average over its own time slot
+  const sum = new Float64Array(N + 1);
+  for (let n = 0; n < N; n++) sum[n + 1] = sum[n] + rx[n];
+  const read = (at, wide) => {
+    const a = Math.max(0, Math.min(N - 1, Math.round(at))), b = Math.min(N, a + Math.max(1, Math.round(wide)));
+    return (sum[b] - sum[a]) / (b - a);
+  };
+
+  // Decode with a bad clock and lost sync
+  const sl = of('slant'), bl = of('bleed'), lean = (r() < .5 ? -1 : 1) * (.35 + .65 * r()) * sl * Y * .7;
+  const wander = curve(r, h, h / 5), swap = curve(r, h, h / 6), pull = curve(r, h, h / 4);
+  const out = new Uint8ClampedArray(w * h * 4), off = new Float64Array(h);
+  let jump = 0, lock = 0;
+  for (let y = 0; y < h; y++) {
+    if (r() < sl * .035) jump = (r() - .5) * Y * sl * .6;
+    jump *= .93;
+    off[y] = lean * (y / h - .5) + (wander(y) - .5) * Y * .25 * sl + jump + (r() - .5) * sl * 5 * spp;
+    // Find this line's sync pulse: the lowest stretch near where it should be. Loud sounds pull it aside.
+    let best = 9, found = 0;
+    for (let d = -SY >> 1; d <= SY >> 1; d++) {
+      const v = read(y * len + d, SY) + Math.abs(d) / SY * .1;
+      if (y * len + d >= 0 && v < best) { best = v; found = d; }
+    }
+    lock += (found - lock) * .35;
+    off[y] += lock;
+  }
+  const wrap = (v, m) => (v % m + m) % m;
+  const cw = spp * (1 + 14 * bl);
+  for (let y = 0; y < h; y++) {
+    const at = y * len + S, ya = r36 ? y & ~1 : y, yb = r36 ? Math.min(h - 1, ya + 1) : y;
+    let va = ya * len + c1, ua = yb * len + (r36 ? c1 : c2);
+    if (bl && swap(ya) < bl * .55) [va, ua] = [ua, va]; // colour scans mistaken for each other
+    const cx = (pull(ya) - .5) * bl * Y * .3 + off[ya] / 2, gain = 1 + bl * 1.3;
+    for (let x = 0; x < w; x++) {
+      // Slipped lines wrap round. Reading on into the colour scans would comb like scanlines.
+      const l = read(at + Math.min(Y - spp, wrap(x * spp + off[y], Y)), spp), c = wrap(x * spp / 2 + cx - (cw - spp) / 2, C);
+      const cc = Math.min(C - cw, c);
+      const v = (read(va + cc, cw) - .5) * gain, u = (read(ua + cc, cw) - .5) * gain, o = (y * w + x) * 4;
+      out[o] = 255 * (l + 1.402 * v);
+      out[o + 1] = 255 * (l - .344 * u - .714 * v);
+      out[o + 2] = 255 * (l + 1.772 * u);
+      out[o + 3] = 255;
+    }
+  }
+  return out;
+}
+</script>
+
+<script>
+{
+const $ = id => document.getElementById(id), view = $('view'), SHORT = 240;
+let pic, name = 'sample', busy = 0;
+const DIALS = {noise: 'Noise', room: 'Room sound', fade: 'Fading', slant: 'Drift', ghost: 'Ghost', bleed: 'Bleed', blocks: 'Blocks', shred: 'Shred'};
+const st = {look: 'air', levels: {...LOOKS.air}, mode: 36, seed: 7, adv: false};
+const say = t => $('msg').textContent = t;
+const canvas = (w, h) => Object.assign(document.createElement('canvas'), {width: w, height: h});
+
+$('looks').innerHTML = Object.entries(LOOKS).map(([k, l]) =>
+  `<button class="look" id="look-${k}" data-k="${k}"><canvas></canvas>${l.name}</button>`).join('');
+
+$('levels').innerHTML = Object.entries(DIALS).map(([k, t]) =>
+  `<label>${t}<input type="range" id="d-${k}" data-k="${k}" min="0" max="100"></label>`).join('');
+
+function render(levels = st.levels) {
+  const c = canvas(pic.width, pic.height);
+  c.getContext('2d').putImageData(new ImageData(
+    corrupt(pic.data, pic.width, pic.height, {levels, seed: st.seed, mode: st.mode}), pic.width, pic.height), 0, 0);
+  return c;
+}
+// Enlarged smoothly, so the result stays soft and flat
+function blit(from, to, s) {
+  to.width = from.width * s; to.height = from.height * s;
+  const x = to.getContext('2d');
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(from, 0, 0, to.width, to.height);
+}
+function draw() {
+  blit(render(), view, 4);
+  for (const b of $('looks').children) b.setAttribute('aria-pressed', b.dataset.k === st.look);
+  for (const m of [36, 72]) $('m' + m).setAttribute('aria-pressed', st.mode === m);
+  for (const k in DIALS) {
+    const d = $('d-' + k), v = Math.round((st.levels[k] || 0) * 100);
+    d.value = v; d.style.setProperty('--v', v + '%');
+  }
+}
+let queued = 0;
+const later = () => queued ||= requestAnimationFrame(() => { queued = 0; draw(); });
+async function thumbs() {
+  const me = ++busy;
+  for (const b of $('looks').children) {
+    await new Promise(f => setTimeout(f));
+    if (me !== busy) return;
+    blit(render(LOOKS[b.dataset.k]), b.firstChild, 1);
+  }
+}
+// The photo's strongest hue becomes the Material colour seed
+function tint() {
+  let a = 0, b = 0; const d = pic.data;
+  for (let i = 0; i < d.length; i += 64) {
+    const [R, G, B] = [d[i], d[i + 1], d[i + 2]].map(v => (v / 255) ** 2.2);
+    const l = Math.cbrt(.4122 * R + .5363 * G + .0415 * B), m = Math.cbrt(.2119 * R + .6807 * G + .1074 * B), s = Math.cbrt(.0883 * R + .2817 * G + .63 * B);
+    const x = 1.978 * l - 2.4286 * m + .4506 * s, y = .0259 * l + .7828 * m - .8087 * s, q = Math.hypot(x, y);
+    a += x * q; b += y * q;
+  }
+  document.documentElement.style.setProperty('--h', (Math.atan2(b, a) * 180 / Math.PI).toFixed(1));
+}
+function load(img, w, h) {
+  const s = SHORT / Math.min(w, h), long = Math.min(960, Math.round(Math.max(w, h) * s));
+  const c = w > h ? canvas(long, SHORT) : canvas(SHORT, long), x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(img, 0, 0, c.width, c.height);
+  pic = x.getImageData(0, 0, c.width, c.height);
+  tint(); draw(); thumbs();
+}
+async function open(file) {
+  if (!file) return;
+  const url = URL.createObjectURL(file), img = new Image();
+  try {
+    img.src = url; await img.decode();
+    name = file.name.replace(/\.[^.]*$/, '') || 'picture';
+    load(img, img.naturalWidth || 960, img.naturalHeight || 720);
+    say('Tap a look again for a new roll.');
+  } catch { say("This browser can't open that file. Try a JPEG or PNG."); }
+  URL.revokeObjectURL(url);
+}
+function sample() {
+  const c = canvas(1280, 960), x = c.getContext('2d');
+  const fill = (f, p) => { x.fillStyle = f; x.fill(new Path2D(p)); };
+  const grad = (y0, y1, ...s) => { const g = x.createLinearGradient(0, y0, 0, y1); s.forEach((v, i) => g.addColorStop(i / (s.length - 1), v)); return g; };
+  fill(grad(0, 620, '#2b6fa8', '#8fc0cf', '#f7d9a0'), 'M0 0H1280V960H0Z');
+  fill('#fff2cf', 'M1010 300a70 70 0 1 0 .1 0Z');
+  fill('#f6ead8', 'M120 210q30-60 100-40q60-60 130 0q90-10 90 50H110ZM700 130q40-40 90-20q60-30 100 20q50 0 50 34H690Z');
+  fill('#7f9fb0', 'M0 560L180 400L330 500L520 360L760 540L960 440L1280 570V700H0Z');
+  fill(grad(600, 960, '#2f8a94', '#0f4a63'), 'M0 600H1280V960H0Z');
+  fill('#d9e6c8', 'M930 640h210v8H930ZM960 690h150v7H960ZM900 750h260v9H900Z');
+  fill(grad(560, 960, '#6f8f3c', '#2f4d26'), 'M0 640Q240 560 520 660T860 960H0Z');
+  fill('#f4efe6', 'M330 230h110l34 420H296Z');
+  fill('#d8cfc4', 'M400 230h40l34 420h-60Z');
+  fill('#d23b2e', 'M322 330h126l9 100H313ZM305 530h160l9 100H296Z');
+  fill('#a52a24', 'M405 330h43l9 100h-45ZM418 530h47l9 100h-52Z');
+  fill('#25323b', 'M312 214h146v18H312ZM340 140h90v74h-90ZM372 590h36v60h-36Z');
+  fill('#ffe58a', 'M352 152h66v50h-66Z');
+  fill('#d23b2e', 'M330 142L385 84L440 142Z');
+  fill('#f4efe6', 'M120 560h150v110H120Z');
+  fill('#b5472f', 'M100 566L195 490L290 566Z');
+  fill('#35586b', 'M150 590h34v36h-34ZM210 590h34v36h-34Z');
+  fill('#fff', 'M820 470V690H700ZM836 510V690H920Z');
+  fill('#d23b2e', 'M680 704H950L910 752H730Z');
+  load(c, 1280, 960);
+}
+
+$('pick').onclick = () => $('file').click();
+$('file').onchange = e => { open(e.target.files[0]); e.target.value = ''; };
+$('looks').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.k === st.look) st.seed = Math.random() * 2 ** 31 | 0;
+  else { st.look = b.dataset.k; st.levels = {...LOOKS[st.look]}; }
+  draw();
+};
+$('levels').oninput = e => { st.levels[e.target.dataset.k] = e.target.value / 100; later(); };
+$('adv').ontoggle = () => st.adv = $('adv').open;
+for (const m of [36, 72]) $('m' + m).onclick = () => { st.mode = m; draw(); thumbs(); };
+addEventListener('paste', e => open([...e.clipboardData.files].find(f => f.type.startsWith('image/'))));
+addEventListener('dragover', e => { e.preventDefault(); $('stage').classList.add('drop'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) $('stage').classList.remove('drop'); });
+addEventListener('drop', e => { e.preventDefault(); $('stage').classList.remove('drop'); open(e.dataTransfer.files[0]); });
+
+// On claude.ai saving goes through its downloads helper; opened as a plain file, it is a normal download
+const hosted = !!window.claude?.use;
+let dl = null;
+if (hosted) {
+  $('save').disabled = true;
+  claude.use('downloads').then(d => {
+    dl = d; $('save').disabled = !d;
+    if (!d) say("Saving isn't available in this view. Right-click the picture to save it.");
+  });
+}
+$('save').onclick = () => view.toBlob(async data => {
+  const filename = `${name}-${st.look}.png`;
+  try {
+    if (window.Phone) { // the Android app
+      const url = await new Promise(f => { const r = new FileReader(); r.onload = () => f(r.result); r.readAsDataURL(data); });
+      if (!Phone.save(filename, url.split(',')[1])) throw 0;
+      return say('Saved to Pictures/Classica.');
+    }
+    if (hosted) await dl.save({filename, data});
+    else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
+    }
+    say('Saved.');
+  } catch { say('Not saved. Tap Save picture to try again.'); }
+});
+
+const start = d => { Object.assign(st, d); $('adv').open = st.adv; sample(); };
+window.claude?.hot?.snapshot?.(() => ({...st}));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>

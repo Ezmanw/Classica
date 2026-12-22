@@ -1,0 +1,29 @@
+plugins { id 'com.android.application' version '8.7.3' }
+
+android {
+    namespace 'io.github.ezmanw.classica'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'io.github.ezmanw.classica'
+        minSdk 29
+        targetSdk 35
+        versionCode 1
+        versionName '1'
+    }
+    buildTypes {
+        // No release key exists yet, so the APK is signed with the build machine's debug key
+        release { signingConfig signingConfigs.debug }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('web')
+}
+
+// The app is the web page at the top of the repository
+def web = tasks.register('copyWeb', Copy) {
+    from rootProject.file('../index.html')
+    into layout.buildDirectory.dir('web')
+}
+tasks.named('preBuild') { dependsOn web }
